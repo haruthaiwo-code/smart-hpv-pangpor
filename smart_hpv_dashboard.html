@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART HPV CARE - Interactive Dashboard รพ.สต.บ้านปางปอ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; }
+    .card { background: #ffffff; border-radius: 1rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-r from-[#0f4c81] to-[#1e3a8a] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 rounded-full">
+            SMART HPV CARE
+          </span>
+          <span id="dataSourceBadge" class="px-2.5 py-0.5 text-xs font-medium bg-white/15 text-blue-100 rounded-full">
+            โหมดข้อมูลตั้งต้น (137 ราย)
+          </span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold mt-1">ระบบติดตามและคัดกรองมะเร็งปากมดลูกเชิงรุก</h1>
+        <p class="text-blue-100 text-sm mt-0.5">โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านปางปอ | รายงานสรุปผลการดำเนินงาน (อายุ 30–60 ปี)</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="toggleApiModal()" class="px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white text-sm font-medium rounded-lg border border-white/25 transition flex items-center gap-1.5">
+          <span>⚙️ เชื่อมต่อ Google Sheets</span>
+        </button>
+        <button onclick="refreshFromApi()" class="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5">
+          <span>🔄 รีเฟรชข้อมูล</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Filter Controls Bar -->
+    <section class="card p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Village Filter -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">กรองตามหมู่บ้านรับผิดชอบ</label>
+          <div class="flex flex-wrap gap-2" id="villageFilters">
+            <button data-village="all" onclick="setVillage('all')" class="v-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-[#0f4c81] text-white shadow-sm">
+              ทุกหมู่บ้าน (137)
+            </button>
+            <button data-village="1" onclick="setVillage('1')" class="v-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">
+              หมู่ 1 บ้านปางปอ (39)
+            </button>
+            <button data-village="10" onclick="setVillage('10')" class="v-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">
+              หมู่ 10 บ้านอยู่สุข (43)
+            </button>
+            <button data-village="19" onclick="setVillage('19')" class="v-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">
+              หมู่ 19 บ้านสันติพัฒนา (55)
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Color Risk Tier Filter -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">กรองตามผลตรวจ 3 สี / สถานะ</label>
+          <div class="flex flex-wrap gap-2" id="tierFilters">
+            <button data-tier="all" onclick="setTier('all')" class="t-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-white shadow-sm">
+              ทั้งหมด
+            </button>
+            <button data-tier="green" onclick="setTier('green')" class="t-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+              🟢 สีเขียว (Negative)
+            </button>
+            <button data-tier="orange" onclick="setTier('orange')" class="t-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100">
+              🟠 สีส้ม (LBC เพิ่ม)
+            </button>
+            <button data-tier="red" onclick="setTier('red')" class="t-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-red-50 text-red-800 border border-red-200 hover:bg-red-100">
+              🔴 สีแดง (ส่งต่อ รพ.)
+            </button>
+            <button data-tier="unscreened" onclick="setTier('unscreened')" class="t-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">
+              ⚪ ยังไม่รับการตรวจ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-sm">
+        <span class="text-slate-500">ขอบเขตข้อมูลที่แสดงผล: <strong id="filteredCountLabel" class="text-slate-800">137</strong> ราย (ปกปิดข้อมูลส่วนบุคคลตามมาตรฐาน PDPA)</span>
+        <button onclick="resetFilters()" class="text-[#0f4c81] hover:underline font-semibold">ล้างตัวกรองทั้งหมด</button>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 border-l-4 border-l-blue-700">
+        <p class="text-xs font-bold text-slate-500 uppercase">กลุ่มเป้าหมายในขอบเขตที่เลือก</p>
+        <p id="kpiTotal" class="text-3xl font-bold text-blue-900 mt-1">137 ราย</p>
+        <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">สตรีอายุ 30–60 ปี มีสิทธิ์ตรวจ</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-emerald-600">
+        <p class="text-xs font-bold text-slate-500 uppercase">เข้ารับการคัดกรองแล้ว</p>
+        <p id="kpiScreened" class="text-3xl font-bold text-emerald-700 mt-1">119 ราย</p>
+        <p id="kpiUnscreenedSub" class="text-xs text-slate-500 mt-1">ยังไม่รับการตรวจ 18 ราย</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-teal-600">
+        <p class="text-xs font-bold text-slate-500 uppercase">ความครอบคลุมการคัดกรอง</p>
+        <p id="kpiCoverage" class="text-3xl font-bold text-teal-700 mt-1">86.86%</p>
+        <p id="kpiTargetBadge" class="text-xs font-semibold text-emerald-600 mt-1">✓ ผ่านเกณฑ์เป้าหมาย (≥ 80%)</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-red-600">
+        <p class="text-xs font-bold text-slate-500 uppercase">เคสผลผิดปกติ (สีส้ม + สีแดง)</p>
+        <p id="kpiAbnormal" class="text-3xl font-bold text-red-700 mt-1">10 ราย</p>
+        <p id="kpiAbnormalSub" class="text-xs text-slate-600 mt-1">สีส้ม 6 ราย | สีแดง 4 ราย (ติดตาม 100%)</p>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">ความครอบคลุมการคัดกรองรายหมู่บ้าน (%)</h2>
+            <p class="text-xs text-slate-500">คลิกที่แท่งกราฟเพื่อกรองดูข้อมูลเฉพาะหมู่บ้านนั้น</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 bg-red-50 text-red-700 rounded-md border border-red-200">เกณฑ์เป้าหมาย 80%</span>
+        </div>
+        <div class="h-64">
+          <canvas id="villageChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">สัดส่วนผลการตรวจ 3 สี และสถานะคัดกรอง</h2>
+            <p class="text-xs text-slate-500">คลิกที่ส่วนของวงกลมเพื่อกรองดูสัดส่วนตามกลุ่มสี</p>
+          </div>
+        </div>
+        <div class="h-64">
+          <canvas id="riskChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Google Sheets API Config Modal -->
+  <div id="apiModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-800">⚙️ เชื่อมต่อฐานข้อมูล Google Sheets (Real-time)</h3>
+        <button onclick="toggleApiModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-sm text-slate-600">
+        วางลิงก์ <strong>Web App URL (ลงท้ายด้วย /exec)</strong> ที่ได้จากการ Deploy Google Apps Script เพื่อดึงข้อมูลล่าสุดจาก Google Sheets แบบ Real-time:
+      </p>
+      <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/...../exec"
+             class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c81]" />
+      <div class="flex items-center justify-between pt-2">
+        <button onclick="clearApiUrl()" class="text-xs text-red-600 hover:underline">กลับไปใช้ข้อมูลตั้งต้นในไฟล์</button>
+        <div class="flex gap-2">
+          <button onclick="toggleApiModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+          <button onclick="saveAndFetchApi()" class="px-4 py-2 bg-[#0f4c81] text-white text-sm font-semibold rounded-lg hover:bg-blue-900">บันทึกและเชื่อมต่อ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'smart_hpv_api_url';
+    let selectedVillage = 'all';
+    let selectedTier = 'all';
+    let villageChartInstance = null;
+    let riskChartInstance = null;
+
+    // ข้อมูลตั้งต้นแบบไม่ระบุตัวตน (137 ราย: หมู่ 1 = 39, หมู่ 10 = 43, หมู่ 19 = 55)
+    function generateDefaultRecords() {
+      const records = [];
+      const addBatch = (village, green, orange, red, unscreened) => {
+        for (let i = 0; i < green; i++) records.push({ village, tier: 'green' });
+        for (let i = 0; i < orange; i++) records.push({ village, tier: 'orange' });
+        for (let i = 0; i < red; i++) records.push({ village, tier: 'red' });
+        for (let i = 0; i < unscreened; i++) records.push({ village, tier: 'unscreened' });
+      };
+      // รวม: ตรวจแล้ว 119 (เขียว 109, ส้ม 6, แดง 4), ยังไม่ตรวจ 18 = 137 ราย
+      addBatch('1', 31, 2, 1, 5);    // 39 ราย (ตรวจแล้ว 34 = 87.18%)
+      addBatch('10', 35, 2, 1, 5);   // 43 ราย (ตรวจแล้ว 38 = 88.37%)
+      addBatch('19', 43, 2, 2, 8);   // 55 ราย (ตรวจแล้ว 47 = 85.45%)
+      return records;
+    }
+
+    let allRecords = generateDefaultRecords();
+
+    // แปลงข้อมูลที่ดึงจาก Google Sheets โดยตัดข้อมูลส่วนบุคคลทิ้งทั้งหมด (เก็บเฉพาะหมู่บ้านและกลุ่มสี)
+   function normalizeRecord(raw) {
+  // รวมค่าทุกช่องในแถวนั้นเป็นข้อความเดียวเพื่อค้นหาหมู่บ้านและผลตรวจอัตโนมัติ (ป้องกันชื่อหัวตารางไม่ตรง)
+  const allValues = Object.values(raw).map(v => String(v || '').trim());
+  const joinedText = allValues.join(' | ').toLowerCase();
+
+  // 1. ตรวจสอบหมู่บ้าน (หาจากคอลัมน์หมู่บ้าน หรือข้อความในแถว)
+  const vRaw = String(raw.village || raw.moo || raw['หมู่'] || raw['หมู่บ้าน'] || raw['ที่อยู่'] || joinedText);
+  let village = '1';
+  if (/(หมู่\s*19|ม\.?\s*19|สันติพัฒนา|\b19\b)/.test(vRaw)) village = '19';
+  else if (/(หมู่\s*10|ม\.?\s*10|อยู่สุข|\b10\b)/.test(vRaw)) village = '10';
+  else village = '1';
+
+  // 2. ตรวจสอบผลตรวจ 3 สี / สถานะ
+  const tRaw = String(raw.tier || raw.color || raw.result || raw.status || raw['ผลตรวจ'] || raw['ผลการตรวจ'] || raw['สถานะ'] || joinedText).toLowerCase();
+  let tier = 'unscreened';
+  if (tRaw.includes('แดง') || tRaw.includes('red') || tRaw.includes('16') || tRaw.includes('18') || tRaw.includes('ส่งต่อ') || tRaw.includes('colposcopy')) {
+    tier = 'red';
+  } else if (tRaw.includes('ส้ม') || tRaw.includes('orange') || tRaw.includes('other') || tRaw.includes('lbc') || tRaw.includes('non-16')) {
+    tier = 'orange';
+  } else if (tRaw.includes('เขียว') || tRaw.includes('green') || tRaw.includes('neg') || tRaw.includes('ไม่พบ') || tRaw.includes('ปกติ')) {
+    tier = 'green';
+  }
+
+  return { village, tier };
+}
+    function setVillage(v) {
+      selectedVillage = v;
+      document.querySelectorAll('.v-btn').forEach(btn => {
+        const isActive = btn.dataset.village === v;
+        btn.className = isActive
+          ? 'v-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-[#0f4c81] text-white shadow-sm'
+          : 'v-btn px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      renderAll();
+    }
+
+    function setTier(t) {
+      selectedTier = t;
+      document.querySelectorAll('.t-btn').forEach(btn => {
+        const isActive = btn.dataset.tier === t;
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-offset-1', isActive);
+        btn.classList.toggle('ring-slate-800', isActive);
+      });
+      renderAll();
+    }
+
+    function resetFilters() {
+      setVillage('all');
+      setTier('all');
+    }
+
+    function updateVillageButtonCounts() {
+      const cAll = allRecords.length;
+      const c1 = allRecords.filter(r => r.village === '1').length;
+      const c10 = allRecords.filter(r => r.village === '10').length;
+      const c19 = allRecords.filter(r => r.village === '19').length;
+
+      const map = {
+        all: `ทุกหมู่บ้าน (${cAll})`,
+        '1': `หมู่ 1 บ้านปางปอ (${c1})`,
+        '10': `หมู่ 10 บ้านอยู่สุข (${c10})`,
+        '19': `หมู่ 19 บ้านสันติพัฒนา (${c19})`
+      };
+      document.querySelectorAll('.v-btn').forEach(btn => {
+        const key = btn.dataset.village;
+        if (map[key]) btn.textContent = map[key];
+      });
+    }
+
+    function renderAll() {
+      updateVillageButtonCounts();
+
+      // ข้อมูลตามหมู่บ้านที่เลือก (ใช้คำนวณ KPI ภาพรวมของพื้นที่)
+      const villageScope = selectedVillage === 'all'
+        ? allRecords
+        : allRecords.filter(r => r.village === selectedVillage);
+
+      // ข้อมูลตามตัวกรองทั้งหมด (หมู่บ้าน + กลุ่มสี)
+      const fullyFiltered = villageScope.filter(r =>
+        selectedTier === 'all' ? true : r.tier === selectedTier
+      );
+
+      document.getElementById('filteredCountLabel').textContent = fullyFiltered.length;
+
+      const total = villageScope.length;
+      const green = villageScope.filter(r => r.tier === 'green').length;
+      const orange = villageScope.filter(r => r.tier === 'orange').length;
+      const red = villageScope.filter(r => r.tier === 'red').length;
+      const unscreened = villageScope.filter(r => r.tier === 'unscreened').length;
+      const screened = green + orange + red;
+      const abnormal = orange + red;
+      const coverage = total > 0 ? ((screened / total) * 100).toFixed(2) : '0.00';
+
+      document.getElementById('kpiTotal').textContent = `${total} ราย`;
+      document.getElementById('kpiScreened').textContent = `${screened} ราย`;
+      document.getElementById('kpiUnscreenedSub').textContent = `ยังไม่รับการตรวจ ${unscreened} ราย`;
+      document.getElementById('kpiCoverage').textContent = `${coverage}%`;
+
+      const badge = document.getElementById('kpiTargetBadge');
+      if (parseFloat(coverage) >= 80) {
+        badge.textContent = '✓ ผ่านเกณฑ์เป้าหมาย (≥ 80%)';
+        badge.className = 'text-xs font-semibold text-emerald-600 mt-1';
+      } else {
+        badge.textContent = '! ต่ำกว่าเกณฑ์เป้าหมาย (80%)';
+        badge.className = 'text-xs font-semibold text-amber-600 mt-1';
+      }
+
+      document.getElementById('kpiAbnormal').textContent = `${abnormal} ราย`;
+      document.getElementById('kpiAbnormalSub').textContent = `สีส้ม ${orange} ราย | สีแดง ${red} ราย (ติดตาม 100%)`;
+
+      renderCharts(green, orange, red, unscreened);
+    }
+
+    function renderCharts(green, orange, red, unscreened) {
+      // 1. กราฟแท่งความครอบคลุมรายหมู่บ้าน
+      const villages = ['1', '10', '19'];
+      const villageLabels = ['หมู่ 1 บ้านปางปอ', 'หมู่ 10 บ้านอยู่สุข', 'หมู่ 19 บ้านสันติพัฒนา'];
+      const coverages = villages.map(v => {
+        const list = allRecords.filter(r => r.village === v);
+        const scr = list.filter(r => r.tier !== 'unscreened').length;
+        return list.length > 0 ? Number(((scr / list.length) * 100).toFixed(2)) : 0;
+      });
+
+      const vCtx = document.getElementById('villageChart').getContext('2d');
+      if (villageChartInstance) villageChartInstance.destroy();
+      villageChartInstance = new Chart(vCtx, {
+        type: 'bar',
+        data: {
+          labels: villageLabels,
+          datasets: [{
+            label: 'ความครอบคลุม (%)',
+            data: coverages,
+            backgroundColor: coverages.map(c => c >= 80 ? '#0d9488' : '#f59e0b'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const clickedV = villages[idx];
+              setVillage(selectedVillage === clickedV ? 'all' : clickedV);
+            }
+          },
+          scales: {
+            x: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+
+      // 2. กราฟวงกลมสัดส่วน 3 สี
+      const rCtx = document.getElementById('riskChart').getContext('2d');
+      if (riskChartInstance) riskChartInstance.destroy();
+      const tiersOrder = ['green', 'orange', 'red', 'unscreened'];
+      riskChartInstance = new Chart(rCtx, {
+        type: 'doughnut',
+        data: {
+          labels: [
+            `สีเขียว Negative (${green} ราย)`,
+            `สีส้ม ตรวจ LBC เพิ่ม (${orange} ราย)`,
+            `สีแดง ส่งต่อ รพ. (${red} ราย)`,
+            `ยังไม่รับการตรวจ (${unscreened} ราย)`
+          ],
+          datasets: [{
+            data: [green, orange, red, unscreened],
+            backgroundColor: ['#16a34a', '#ea580c', '#dc2626', '#94a3b8'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const clickedT = tiersOrder[elements[0].index];
+              setTier(selectedTier === clickedT ? 'all' : clickedT);
+            }
+          },
+          plugins: {
+            legend: { position: 'right' }
+          }
+        }
+      });
+    }
+
+    // ระบบเชื่อมต่อ Google Sheets API
+    function toggleApiModal() {
+      const modal = document.getElementById('apiModal');
+      const isHidden = modal.classList.contains('hidden');
+      if (isHidden) {
+        document.getElementById('apiUrlInput').value = localStorage.getItem(STORAGE_KEY) || '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function saveAndFetchApi() {
+      const url = document.getElementById('apiUrlInput').value.trim();
+      if (!url) {
+        alert('กรุณาวางลิงก์ Web App URL (/exec) ก่อนกดบันทึกครับ');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, url);
+      toggleApiModal();
+      refreshFromApi();
+    }
+
+    function clearApiUrl() {
+      localStorage.removeItem(STORAGE_KEY);
+      allRecords = generateDefaultRecords();
+      document.getElementById('dataSourceBadge').textContent = `โหมดข้อมูลตั้งต้น (${allRecords.length} ราย)`;
+      toggleApiModal();
+      renderAll();
+    }
+
+    async function refreshFromApi() {
+      const url = localStorage.getItem(STORAGE_KEY);
+      const badge = document.getElementById('dataSourceBadge');
+      if (!url) {
+        badge.textContent = `โหมดข้อมูลตั้งต้น (${allRecords.length} ราย)`;
+        renderAll();
+        return;
+      }
+
+      badge.textContent = '⏳ กำลังดึงข้อมูลจาก Google Sheets...';
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const rawList = Array.isArray(json) ? json : (json.data || json.records || []);
+        if (!Array.isArray(rawList) || rawList.length === 0) {
+          throw new Error('ไม่พบรายการข้อมูลใน Google Sheets');
+        }
+        allRecords = rawList.map(normalizeRecord);
+        badge.textContent = `🟢 เชื่อมต่อ Google Sheets แล้ว (${allRecords.length} ราย)`;
+        renderAll();
+      } catch (err) {
+        badge.textContent = '⚠️ เชื่อมต่อไม่สำเร็จ (แสดงข้อมูลตั้งต้น)';
+        alert(`ไม่สามารถดึงข้อมูลจาก Google Sheets ได้ กรุณาตรวจสอบสิทธิ์ Deploy (Anyone) และความถูกต้องของ URL\nรายละเอียด: ${err.message}`);
+        renderAll();
+      }
+    }
+
+    // เริ่มต้นทำงานเมื่อเปิดหน้าเว็บ
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUrl = localStorage.getItem(STORAGE_KEY);
+      if (savedUrl) {
+        refreshFromApi();
+      } else {
+        renderAll();
+      }
+    });
+  </script>
+</body>
+</html>
